@@ -61,7 +61,7 @@ class ChatAnalysis:
         [f"{y}\\s*(?:г|л|y|j)|{datetime.now().year - y}" for y in range(6, 12)])), re.IGNORECASE)
     re_tourn_id = re.compile(r"^\w{8}$")
     re_chat_id = re.compile(r"^[\w-]{1,64}$")  # ids of studies/broadcasts taken from pasted links
-    re_page_init_data = re.compile(r'<script[^>]*\bid="page-init-data"[^>]*>(.*?)</script>', re.S)
+    re_page_json_data = re.compile(r'<script[^>]*\b(?:type="application/json"|id="page-init-data")[^>]*>(.*?)</script>', re.S)
 
     def __init__(self):
         self.tournaments = {}
@@ -1178,10 +1178,16 @@ class ChatAnalysis:
                 r = non_mod.api.get(ApiType.TournamentCalendar, url, token=None)
                 if r.status_code != 200:
                     raise Exception(f"ERROR /tournament/calendar: Status Code {r.status_code}")
-                page_data = ChatAnalysis.re_page_init_data.search(r.text)
-                if not page_data:
+                arenas = None
+                for page_data in ChatAnalysis.re_page_json_data.finditer(r.text):
+                    try:
+                        arenas = json.loads(page_data.group(1))['data']['tournaments']
+                        break
+                    except (ValueError, KeyError, TypeError):
+                        continue
+                if arenas is None:
                     raise Exception("ERROR /tournament/calendar: no tournament data")
-                self.calendar_arenas = json.loads(page_data.group(1))['data']['tournaments']
+                self.calendar_arenas = arenas
                 self.next_calendar_update = now_utc + timedelta(seconds=PERIOD_UPDATE_CALENDAR)
             except Exception as exception:
                 log_exception(exception)
