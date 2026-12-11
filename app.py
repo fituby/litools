@@ -635,11 +635,12 @@ def login():
 
 
 def log_bad_request(info):
-    ip = str(request.access_route[0] if len(request.access_route) == 1
-             else list(request.access_route) if request.access_route else "-")
+    ip = request.remote_addr or "-"
+    xff = request.headers.get('X-Forwarded-For')
+    xff = f" [XFF]{xff}" if xff else ""
     ua = str(request.user_agent)
     al = str(request.accept_languages)
-    log(f"ERROR: bad request: {info}: [IP]{ip} [UA]{ua} [Lang]{al}", to_print=False, to_save=True)
+    log(f"ERROR: bad request: {info}: [IP]{ip}{xff} [UA]{ua} [Lang]{al}", to_print=False, to_save=True)
 
 
 @app.route(AUTH_ENDPOINT, methods=['GET'])
@@ -649,7 +650,7 @@ def oauth2_callback():
         state = request.args.get('state') or (session['state'] if 'state' in session else None)
         if error:
             if state and (len(state) != 22 or re_state.sub("", state)):
-                log_bad_request("oauth2 error & malformed state='{state}'")
+                log_bad_request(f"oauth2 error & malformed state='{state}'")
             raise Exception(error)
         if not state:
             raise Exception("Failed to get 'state'.")
@@ -663,7 +664,7 @@ def oauth2_callback():
             raise Exception(f"Failed to get 'code' for state='{state}'.")
         if re_state.sub("", code):
             log_bad_request("malformed code")
-            raise Exception(f"Wrongs code='{state}'.")
+            raise Exception(f"Wrongs code='{code}'.")
         headers = {'Content-Type': 'application/json', 'User-Agent': get_user_agent()}
         verifier = ""
         with Mod.auth_lock:

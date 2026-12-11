@@ -1,6 +1,6 @@
 import os
 
-LITOOLS_VERSION = "v1.9.5"
+LITOOLS_VERSION = "v1.9.6"
 
 # Chat
 CHAT_EXTRA_TEAMS = [t.strip() for t in os.getenv("CHAT_EXTRA_TEAMS", "").split(",") if t.strip()]
